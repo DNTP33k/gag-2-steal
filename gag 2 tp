@@ -1,0 +1,117 @@
+local UserInputService = game:GetService("UserInputService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local player = game:GetService("Players").LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- Persistent Settings State
+local settingsState = { ["Speed"] = false, ["Inf Jump"] = false, ["Auto Collect"] = false, ["Reset UI"] = false }
+local customRespawnCFrame = nil
+local savedPosition, tpMarker = nil, nil -- TP variables
+
+-- [FIXED] Updated Respawn Logic
+player.CharacterAdded:Connect(function(char)
+    if customRespawnCFrame then
+        task.spawn(function()
+            local root = char:WaitForChild("HumanoidRootPart", 5)
+            if root then
+                local startTime = tick()
+                while tick() - startTime < 1 do
+                    root.CFrame = customRespawnCFrame
+                    task.wait(0.1) 
+                end
+            end
+        end)
+    end
+end)
+
+-- Create GUI
+local screenGui = Instance.new("ScreenGui", playerGui)
+screenGui.Name = "TPGui"; screenGui.DisplayOrder = 999; screenGui.ResetOnSpawn = false 
+
+-- Notification Helper
+local function notify(msg)
+    local note = Instance.new("TextLabel", screenGui); note.Size = UDim2.new(0, 150, 0, 40); note.Position = UDim2.new(1, -160, 1, -50); note.BackgroundColor3 = Color3.fromRGB(0,0,0); note.TextColor3 = Color3.fromRGB(255,255,255); note.Text = msg; note.BorderSizePixel = 0; Instance.new("UICorner", note)
+    task.wait(2); note:Destroy()
+end
+
+-- Main TP Menu
+local tpMenu = Instance.new("Frame", screenGui); tpMenu.Name = "TP"; tpMenu.Size = UDim2.new(0, 120, 0, 160); tpMenu.Position = UDim2.new(0.75, 0, 0.3, 0); tpMenu.BackgroundColor3 = Color3.fromRGB(0, 0, 0); Instance.new("UICorner", tpMenu).CornerRadius = UDim.new(0, 10); Instance.new("UIStroke", tpMenu).Color = Color3.fromRGB(255, 255, 255)
+local title = Instance.new("TextLabel", tpMenu); title.Size = UDim2.new(1, 0, 0, 20); title.Text = "TP"; title.TextColor3 = Color3.fromRGB(255, 255, 255); title.BackgroundTransparency = 1; title.Font = Enum.Font.GothamBold
+local line = Instance.new("Frame", tpMenu); line.Size = UDim2.new(0.8, 0, 0, 1); line.Position = UDim2.new(0.1, 0, 0, 25); line.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+
+local function createStyledButton(text, yOffset, parent)
+    local btn = Instance.new("TextButton", parent); btn.Size = UDim2.new(0.8, 0, 0, 30); btn.Position = UDim2.new(0.1, 0, 0, yOffset); btn.Text = text; btn.TextColor3 = Color3.fromRGB(255, 255, 255); btn.BackgroundColor3 = Color3.fromRGB(0, 0, 0); Instance.new("UICorner", btn); local stroke = Instance.new("UIStroke", btn); stroke.Color = Color3.fromRGB(255, 255, 255); stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    return btn
+end
+
+-- TP Buttons
+local setTpBtn = createStyledButton("Set TP", 35, tpMenu)
+local doTpBtn = createStyledButton("TP", 75, tpMenu)
+
+setTpBtn.MouseButton1Click:Connect(function()
+    local char = player.Character
+    if char and char:FindFirstChild("HumanoidRootPart") then
+        savedPosition = char.HumanoidRootPart.CFrame
+        if tpMarker then tpMarker:Destroy() end
+        tpMarker = Instance.new("Part", workspace); tpMarker.Shape = Enum.PartType.Ball; tpMarker.Size = Vector3.new(2, 2, 2); tpMarker.Color = Color3.fromRGB(255, 0, 0); tpMarker.Material = Enum.Material.Neon; tpMarker.Anchored = true; tpMarker.CanCollide = false; tpMarker.CFrame = savedPosition
+    end
+end)
+
+doTpBtn.MouseButton1Click:Connect(function()
+    local char = player.Character
+    if savedPosition and char and char:FindFirstChild("HumanoidRootPart") then
+        local root = char.HumanoidRootPart; local startPos = root.CFrame
+        root.CFrame = savedPosition; task.wait(2); root.CFrame = startPos
+    end
+end)
+
+-- Settings UI
+local settingsBtn = Instance.new("TextButton", tpMenu); settingsBtn.Size = UDim2.new(0, 50, 0, 20); settingsBtn.Position = UDim2.new(0, 5, 1, -25); settingsBtn.Text = "Settings"; settingsBtn.TextSize = 10; settingsBtn.TextColor3 = Color3.fromRGB(255, 255, 255); settingsBtn.BackgroundColor3 = Color3.fromRGB(0, 0, 0); Instance.new("UICorner", settingsBtn); local sStroke = Instance.new("UIStroke", settingsBtn); sStroke.Color = Color3.fromRGB(255, 255, 255); sStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+local isLocked = false; local lockBtn = Instance.new("TextButton", tpMenu); lockBtn.Size = UDim2.new(0, 20, 0, 20); lockBtn.Position = UDim2.new(1, -25, 1, -25); lockBtn.Text = "🔓"; lockBtn.TextSize = 12; lockBtn.BackgroundTransparency = 1; lockBtn.TextColor3 = Color3.fromRGB(255, 255, 255); lockBtn.MouseButton1Click:Connect(function() isLocked = not isLocked; lockBtn.Text = isLocked and "🔒" or "🔓" end)
+
+local settingsFrame, resetFrame = nil, nil
+settingsBtn.MouseButton1Click:Connect(function()
+    if settingsFrame then settingsFrame:Destroy(); settingsFrame = nil; return end
+    settingsFrame = Instance.new("Frame", screenGui); settingsFrame.Size = UDim2.new(0, 160, 0, 180); settingsFrame.Position = UDim2.new(0.5, -80, 0.2, 0); settingsFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0); Instance.new("UICorner", settingsFrame).CornerRadius = UDim.new(0, 10); Instance.new("UIStroke", settingsFrame).Color = Color3.fromRGB(255, 255, 255)
+    
+    local sTitle = Instance.new("TextLabel", settingsFrame); sTitle.Size = UDim2.new(1, 0, 0, 20); sTitle.Text = "Settings"; sTitle.TextColor3 = Color3.fromRGB(255, 255, 255); sTitle.BackgroundTransparency = 1; sTitle.Font = Enum.Font.GothamBold
+    local sLine = Instance.new("Frame", settingsFrame); sLine.Size = UDim2.new(0.8, 0, 0, 1); sLine.Position = UDim2.new(0.1, 0, 0, 25); sLine.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    
+    local function createToggle(name, yPos)
+        local label = Instance.new("TextLabel", settingsFrame); label.Position = UDim2.new(0.1, 0, 0, yPos); label.Size = UDim2.new(0, 70, 0, 20); label.Text = name; label.TextColor3 = Color3.fromRGB(255, 255, 255); label.BackgroundTransparency = 1; label.TextXAlignment = Enum.TextXAlignment.Left
+        local isOn = settingsState[name]; local toggleBg = Instance.new("TextButton", settingsFrame); toggleBg.Size = UDim2.new(0, 40, 0, 20); toggleBg.Position = UDim2.new(0.65, 0, 0, yPos); toggleBg.BackgroundColor3 = isOn and Color3.fromRGB(75, 181, 67) or Color3.fromRGB(100, 100, 100); toggleBg.Text = ""; Instance.new("UICorner", toggleBg).CornerRadius = UDim.new(1, 0); Instance.new("UIStroke", toggleBg).Color = Color3.fromRGB(255, 255, 255)
+        local toggleKnob = Instance.new("Frame", toggleBg); toggleKnob.Size = UDim2.new(0, 16, 0, 16); toggleKnob.Position = isOn and UDim2.new(0, 22, 0, 2) or UDim2.new(0, 2, 0, 2); toggleKnob.BackgroundColor3 = Color3.fromRGB(255, 255, 255); Instance.new("UICorner", toggleKnob).CornerRadius = UDim.new(1, 0)
+        toggleBg.MouseButton1Click:Connect(function()
+            settingsState[name] = not settingsState[name]; local newState = settingsState[name]; toggleBg.BackgroundColor3 = newState and Color3.fromRGB(75, 181, 67) or Color3.fromRGB(100, 100, 100); toggleKnob:TweenPosition(newState and UDim2.new(0, 22, 0, 2) or UDim2.new(0, 2, 0, 2), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.2)
+            if name == "Reset UI" and newState then
+                resetFrame = Instance.new("Frame", screenGui); resetFrame.Size = UDim2.new(0, 120, 0, 160); resetFrame.Position = UDim2.new(0.4, 0, 0.3, 0); resetFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0); Instance.new("UICorner", resetFrame).CornerRadius = UDim.new(0, 10); Instance.new("UIStroke", resetFrame).Color = Color3.fromRGB(255, 255, 255)
+                local rTitle = Instance.new("TextLabel", resetFrame); rTitle.Size = UDim2.new(1, 0, 0, 20); rTitle.Text = "Respawn"; rTitle.TextColor3 = Color3.fromRGB(255, 255, 255); rTitle.BackgroundTransparency = 1; rTitle.Font = Enum.Font.GothamBold
+                local rLine = Instance.new("Frame", resetFrame); rLine.Size = UDim2.new(0.8, 0, 0, 1); rLine.Position = UDim2.new(0.1, 0, 0, 25); rLine.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+                local rLocked = false; local rLockBtn = Instance.new("TextButton", resetFrame); rLockBtn.Size = UDim2.new(0, 20, 0, 20); rLockBtn.Position = UDim2.new(1, -25, 1, -25); rLockBtn.Text = "🔓"; rLockBtn.BackgroundTransparency = 1; rLockBtn.TextColor3 = Color3.fromRGB(255, 255, 255); rLockBtn.MouseButton1Click:Connect(function() rLocked = not rLocked; rLockBtn.Text = rLocked and "🔒" or "🔓" end)
+                local b1 = createStyledButton("Set Respawn", 35, resetFrame); b1.MouseButton1Click:Connect(function() local char = player.Character; if char and char:FindFirstChild("HumanoidRootPart") then customRespawnCFrame = char.HumanoidRootPart.CFrame; notify("Respawn set!") end end)
+                local b2 = createStyledButton("Reset", 75, resetFrame); b2.MouseButton1Click:Connect(function() if not customRespawnCFrame then notify("Respawn not set") else player.Character.Humanoid.Health = 0 end end)
+                local rDrag, rStart, rPos; resetFrame.InputBegan:Connect(function(input, gp) if not gp and not rLocked and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then rDrag = true; rStart = input.Position; rPos = resetFrame.Position end end); UserInputService.InputChanged:Connect(function(input) if rDrag and not rLocked then local d = input.Position - rStart; resetFrame.Position = UDim2.new(rPos.X.Scale, rPos.X.Offset + d.X, rPos.Y.Scale, rPos.Y.Offset + d.Y) end end); UserInputService.InputEnded:Connect(function() rDrag = false end)
+            elseif name == "Reset UI" and not newState and resetFrame then resetFrame:Destroy(); resetFrame = nil end
+        end)
+    end
+    createToggle("Speed", 40); createToggle("Inf Jump", 70); createToggle("Auto Collect", 100); createToggle("Reset UI", 130)
+end)
+
+-- Main Loop
+task.spawn(function()
+    while task.wait(0.3) do 
+        local char = player.Character; local hum = char and char:FindFirstChild("Humanoid")
+        if hum then hum.WalkSpeed = settingsState["Speed"] and 33 or 16 end
+        if settingsState["Auto Collect"] then
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            if root then 
+                for _, obj in pairs(workspace:GetDescendants()) do 
+                    if obj:IsA("ProximityPrompt") and (root.Position - obj.Parent.Position).Magnitude <= 15 then fireproximityprompt(obj) end 
+                end 
+            end
+        end
+    end
+end)
+
+UserInputService.JumpRequest:Connect(function() if settingsState["Inf Jump"] then local h = player.Character and player.Character:FindFirstChild("Humanoid") if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end end end)
+local dragging, dragStart, startPos; tpMenu.InputBegan:Connect(function(input, gp) if not gp and not isLocked and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then dragging = true; dragStart = input.Position; startPos = tpMenu.Position end end); UserInputService.InputChanged:Connect(function(input) if dragging and not isLocked then local delta = input.Position - dragStart; tpMenu.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y) end end); UserInputService.InputEnded:Connect(function() dragging = false end)
